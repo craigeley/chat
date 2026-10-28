@@ -447,15 +447,21 @@ class BlueBubblesApi(private val baseUrl: String, private val password: String) 
      * to [dest]. Used by the inline image loader; deliberately not routed through
      * [request] (which buffers a text body) since these are binary and large.
      */
-    fun downloadAttachment(guid: String, dest: File, maxDim: Int? = null) {
+    fun downloadAttachment(attachment: Attachment, dest: File, maxDim: Int? = null) {
         val url = URL(buildString {
-            append(baseUrl).append("/api/v1/attachment/").append(enc(guid)).append("/download")
+            append(baseUrl).append("/api/v1/attachment/").append(enc(attachment.guid)).append("/download")
             append("?password=").append(enc(password))
-            // Server-side downscale: the server resizes images to fit width/height
-            // before sending, so we don't ship a 4 MB original just to decode it
-            // down to screen size anyway (LP3-19). Non-images (and GIFs) ignore
-            // the params and arrive untouched.
-            if (maxDim != null) append("&width=").append(maxDim).append("&height=").append(maxDim)
+            // Server-side downscale so we don't ship a 4 MB original just to decode
+            // it down to screen size anyway (LP3-19). Non-images (and GIFs) ignore
+            // the params and arrive untouched. Send only the long edge: the server's
+            // nativeImage.resize keeps aspect ratio for one dimension but stretches
+            // to exactly width×height when given both (LP3-82). The metadata's
+            // width/height is a display size, not pixels (a 1179×2556 screenshot
+            // reports 450×975), so trust only its shape to pick the long edge;
+            // when it's missing (0×0), cap the width.
+            if (maxDim != null) {
+                append(if (attachment.height > attachment.width) "&height=" else "&width=").append(maxDim)
+            }
         })
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"

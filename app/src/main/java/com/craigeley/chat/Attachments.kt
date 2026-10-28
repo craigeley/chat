@@ -32,6 +32,9 @@ object Attachments {
      *  ~10 full 1080px photos, so re-scrolling a thread rarely re-decodes. */
     private const val MEMORY_BYTES = 48 * 1024 * 1024
     private const val DISK_BYTES = 128L * 1024 * 1024
+    /** Cache filename prefix. Bumped to v2 for LP3-82: files from before it were
+     *  squashed to 1080×1080 by the server, so [trimDisk] drops any older `att_` file. */
+    private const val PREFIX = "att_v2_"
     private val memory = object : LruCache<String, ImageBitmap>(MEMORY_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
@@ -49,11 +52,11 @@ object Attachments {
         return withContext(Dispatchers.IO) {
             downloads[(attachment.guid.hashCode() and Int.MAX_VALUE) % downloads.size].withLock {
                 memory.get(attachment.guid)?.let { return@withLock it }
-                val file = File(context.cacheDir, "att_" + safeName(attachment.guid))
+                val file = File(context.cacheDir, PREFIX + safeName(attachment.guid))
                 if (!file.exists() || file.length() == 0L) {
                     val pending = File.createTempFile("attachment_", ".pending", context.cacheDir)
                     try {
-                        api.downloadAttachment(attachment.guid, pending, maxDim = MAX_DIM)
+                        api.downloadAttachment(attachment, pending, maxDim = MAX_DIM)
                         synchronized(diskLock) { check(pending.renameTo(file)) }
                     } catch (e: Exception) {
                         return@withLock null
@@ -83,7 +86,7 @@ object Attachments {
     fun cacheLocal(context: Context, guid: String, bytes: ByteArray) {
         synchronized(diskLock) {
             runCatching {
-                val file = File(context.cacheDir, "att_" + safeName(guid))
+                val file = File(context.cacheDir, PREFIX + safeName(guid))
                 val pending = File.createTempFile("attachment_", ".pending", context.cacheDir)
                 try {
                     pending.writeBytes(bytes)
@@ -96,8 +99,9 @@ object Attachments {
 
     /** Caller holds diskLock; never evict the file currently being decoded/written. */
     private fun trimDisk(context: Context, keep: File) {
-        val files = context.cacheDir.listFiles { f -> f.isFile && f.name.startsWith("att_") }
-            ?.sortedBy { it.lastModified() } ?: return
+        val (files, stale) = (context.cacheDir.listFiles { f -> f.isFile && f.name.startsWith("att_") } ?: return)
+            .sortedBy { it.lastModified() }.partition { it.name.startsWith(PREFIX) }
+        stale.forEach { it.delete() }
         var bytes = files.sumOf { it.length() }
         for (file in files) {
             if (bytes <= DISK_BYTES) break

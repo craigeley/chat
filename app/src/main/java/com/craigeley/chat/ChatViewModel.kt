@@ -801,7 +801,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val safe = (attachment.transferName ?: attachment.guid)
                     .replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { attachment.guid }
                 val dest = File(dir, safe)
-                if (!dest.exists() || dest.length() == 0L) client.downloadAttachment(attachment.guid, dest)
+                if (!dest.exists() || dest.length() == 0L) client.downloadAttachment(attachment, dest)
                 val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", dest)
                 val mime = attachment.mimeType ?: "application/octet-stream"
                 _state.update { it.copy(message = null) }

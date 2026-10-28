@@ -280,9 +280,14 @@ clears the password and returns to setup.
     that's the recovery path for anything a delta can't see (deletions, forked-room
     reshuffles, `serverInfo`/contacts re-checks, unread reconciliation).
   - **Attachment downloads are server-downscaled (LP3-19):** the inline loader
-    passes `maxDim=1080` and `downloadAttachment` sends it as `width`/`height`,
-    so the server resizes images before they cross the wire (non-images and GIFs
-    ignore the params). `openAttachment`'s file handoff still fetches originals.
+    passes `maxDim=1080` and `downloadAttachment` sends it as **one** of
+    `width`/`height` (the long edge), so the server resizes images before they
+    cross the wire (non-images and GIFs ignore the params). **Never send both
+    (LP3-82):** the server's Electron `nativeImage.resize` stretches to exactly
+    width×height, which squashed every photo to 1080×1080. The attachment's
+    `width`/`height` metadata is a display size, not pixels (450×975 for a
+    1179×2556 screenshot) — use it for shape only. The disk cache prefix is
+    `att_v2_`; `trimDisk` deletes any older `att_` file. `openAttachment`'s file handoff still fetches originals.
   - **Forked-group merge (`conversations` pass 2 + `groupIdentity`).** A group iMessage
     has split into sibling rooms (same name + identical participants, different guid)
     is collapsed into one `Conversation` whose `guids` lists every room (newest-active
