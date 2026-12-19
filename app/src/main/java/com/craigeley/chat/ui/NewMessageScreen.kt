@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -197,7 +198,9 @@ fun NewMessageScreen(viewModel: ChatViewModel) {
             val groupMatches = remember(q, state.groupList) {
                 state.groupList.filter { it.displayName.contains(q, true) }.take(10)
             }
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val listState = rememberLazyListState()
+            WheelScroll(listState)
+            LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // Existing named groups first: picking one jumps straight into its
                 // thread (a group can't be created here, but it can be sent to).
                 items(groupMatches, key = { "group:" + it.guid }) { group ->

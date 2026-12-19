@@ -69,6 +69,8 @@ fun ConversationsScreen(viewModel: ChatViewModel, onOpenSettings: () -> Unit, on
         }
     }
 
+    WheelScroll(listState)
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),

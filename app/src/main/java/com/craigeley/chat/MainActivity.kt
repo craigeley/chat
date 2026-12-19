@@ -4,11 +4,13 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
 import com.craigeley.chat.api.Store
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -21,15 +23,20 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.craigeley.chat.socket.AppForeground
 import com.craigeley.chat.ui.ConversationsScreen
+import com.craigeley.chat.ui.LocalWheelBus
 import com.craigeley.chat.ui.NewMessageScreen
 import com.craigeley.chat.ui.SettingsScreen
 import com.craigeley.chat.ui.SetupScreen
 import com.craigeley.chat.ui.ThreadScreen
+import com.craigeley.chat.ui.WheelBus
 import com.craigeley.chat.ui.theme.ChatTheme
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: ChatViewModel by viewModels()
+
+    /** Hardware wheel notches → whichever list is on screen (LP3-51). */
+    private val wheel = WheelBus()
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -46,12 +53,18 @@ class MainActivity : ComponentActivity() {
         enableImmersive()
         setContent {
             ChatTheme {
-                ChatApp(viewModel)
+                CompositionLocalProvider(LocalWheelBus provides wheel) {
+                    ChatApp(viewModel)
+                }
             }
         }
         handlePasswordExtra(intent)
         handleChatGuidExtra(intent)
     }
+
+    // Before any view, so the wheel scrolls even with a text field focused.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        wheel.dispatch(event) || super.dispatchKeyEvent(event)
 
     // Hide the status + navigation bars for a full-screen, edge-to-edge look
     // (matches vandamd's LightOS apps, which call the same thing via Expo). The
