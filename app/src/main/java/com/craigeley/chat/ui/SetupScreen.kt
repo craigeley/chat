@@ -47,11 +47,13 @@ fun SetupScreen(viewModel: ChatViewModel) {
     // on the Light Phone's short screen the IME otherwise covers it (BasicTextField
     // brings itself into view inside a verticalScroll; weighted spacers can't live
     // in one, so spacing here is fixed).
+    val scroll = rememberScrollState()
+    WheelScroll(scroll)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(ChatDimens.screenPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

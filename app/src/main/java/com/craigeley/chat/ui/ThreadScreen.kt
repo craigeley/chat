@@ -170,6 +170,8 @@ fun ThreadScreen(viewModel: ChatViewModel) {
                     Text(text = "Loading…", style = ChatType.body, color = ChatColors.onSurfaceDisabled)
                 }
             } else {
+                // Not under the image viewer: the thread stays composed behind it.
+                if (viewingImage == null) WheelScroll(listState, reversed = true)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
