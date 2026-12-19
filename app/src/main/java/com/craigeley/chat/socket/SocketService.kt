@@ -344,11 +344,28 @@ class SocketService : Service() {
         // Prefer an explicit (group) chat name; otherwise resolve the sender's
         // address to a contact name from the persisted index, falling back to
         // the raw address. Read fresh so it reflects the latest address book.
-        val title = incoming.chatDisplayName.ifBlank {
-            m.sender?.let { contacts().name(it) ?: it } ?: "Message"
+        val senderName = m.sender?.let { contacts().name(it) ?: it }
+        val groupName = incoming.chatDisplayName
+        if (groupName.isBlank()) {
+            Notifications.post(this, senderName ?: "Message", m.text, incoming.chatGuid)
+            return
         }
-        Notifications.post(this, title, m.text, incoming.chatGuid)
+        // A named group: the title stays the group (it's what a tap opens), and the
+        // body leads with who spoke — "Liz: …", or for a tapback "Liz loved “…”".
+        val who = senderName?.let(::firstName)
+        val text = when {
+            who == null -> m.text
+            m.isReaction -> "$who ${m.text.replaceFirstChar { it.lowercase() }}"
+            else -> "$who: ${m.text}"
+        }
+        Notifications.post(this, groupName, text, incoming.chatGuid)
     }
+
+    /** A contact's first name for the tight notification line; a raw address
+     *  (phone/email, no contact match) is kept whole. */
+    private fun firstName(name: String): String =
+        if (name.contains('@') || name.firstOrNull()?.let { it == '+' || it.isDigit() } == true) name
+        else name.substringBefore(' ').ifBlank { name }
 
     /** The persisted contact index. Reloaded per notification (infrequent — only
      *  background messages) so a name added while the service ran still resolves. */

@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
@@ -79,7 +79,9 @@ import com.craigeley.chat.ui.theme.ChatType
 fun ThreadScreen(viewModel: ChatViewModel) {
     val state by viewModel.state.collectAsState()
     val convo = state.open ?: return
-    val listState = rememberLazyListState()
+    // Fresh per conversation: a notification can swap the open thread while this
+    // screen stays composed, and the old thread's scroll offset means nothing here.
+    val listState = remember(convo.guid) { LazyListState() }
 
     // Which message's tapback picker is open (its guid), if any. Long-press opens
     // it; picking a reaction or tapping elsewhere closes it. Only when the server's
@@ -131,14 +133,22 @@ fun ThreadScreen(viewModel: ChatViewModel) {
     val byGuid = remember(state.messages) { state.messages.associateBy { it.guid } }
 
     // The list is reverse-laid-out (newest pinned to the bottom), so opening a
-    // thread shows the latest immediately — no scroll to watch. Only nudge to the
-    // bottom for a *new* newest message, and only if the user is already down there
-    // (don't yank them away while they're scrolled up reading history).
+    // thread shows the latest immediately — no scroll to watch. When newer messages
+    // land, follow them down only if the previous newest is still on screen (don't
+    // yank the user away while they're scrolled up reading history). Keyed list
+    // items hold the viewport on that previous newest, so without this a reopened
+    // thread — shown from its stale cache, then refetched with the messages that
+    // arrived while it was closed (e.g. from a notification) — leaves them all
+    // just off-screen below. A big batch jumps rather than animating through it.
     val newestGuid = state.messages.lastOrNull()?.guid
+    var lastNewest by remember(convo.guid) { mutableStateOf<String?>(null) }
     LaunchedEffect(newestGuid) {
-        if (newestGuid != null && listState.firstVisibleItemIndex <= 2) {
-            listState.animateScrollToItem(0)
-        }
+        val previous = lastNewest
+        lastNewest = newestGuid
+        if (newestGuid == null || previous == null) return@LaunchedEffect
+        if (listState.layoutInfo.visibleItemsInfo.none { it.key == previous }) return@LaunchedEffect
+        val added = state.messages.size - 1 - state.messages.indexOfLast { it.guid == previous }
+        if (added <= 2) listState.animateScrollToItem(0) else listState.scrollToItem(0)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
